@@ -46,7 +46,11 @@ services:
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak-server:8080/auth/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: https://${KEYCLOAK_HOST}/auth/realms/${KEYCLOAK_REALM}
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_FGV_TOKEN_URI: http://keycloak-server:8080/auth/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
+      # The API refuses to import sample data in the production profile
       SPRING_PROFILES_ACTIVE: ${DEPLOY_ENV}
+      API_IMPORT_SAMPLE_DATA: ${API_IMPORT_SAMPLE_DATA:-false}
+      # The sample bank statements, to upload as the treasurer; read them with docker compose cp
+      API_SAMPLE_STATEMENT_DIR: /tmp/sample-data
       API_WEB_URL: https://${WEB_HOST}
       # Whose tokens the API accepts: Medlemskap's own web and the applications that call it. Another application that tells
       # about payments is added here, after it has a Keycloak client with the role PAYMENT on fgv-membership
@@ -66,7 +70,7 @@ services:
       API_REGISTRATION_NOTIFY_RECIPIENTS: ${REGISTRATION_NOTIFY_RECIPIENTS:?REGISTRATION_NOTIFY_RECIPIENTS must be set in .env}
       SMTP_HOST: ${SMTP_HOST:?SMTP_HOST must be set in .env}
       SMTP_PORT: ${SMTP_PORT:-25}
-      SMTP_FROM: ${SMTP_FROM:?SMTP_FROM must be set in .env}
+      API_MAIL_FROM: ${MAIL_FROM:?MAIL_FROM must be set in .env}
       SMTP_AUTH: ${SMTP_AUTH:-false}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
