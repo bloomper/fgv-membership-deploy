@@ -43,6 +43,19 @@ docker compose up -d
 `fgv-infra-deploy/secrets/clients/`, next to this checkout or one level further up (set `INFRA_DEPLOY` for other
 layouts).
 
+The mail relay is `SMTP_*` and the sender `MAIL_FROM`; on staging they point at `fgv-infra-deploy`'s Mailpit.
+
+### Sample data
+
+With `API_IMPORT_SAMPLE_DATA=true` (staging's default) the API replaces all data with sample data at every start; it
+is refused when `DEPLOY_ENV=production`. It needs `fgv-infra-deploy`'s sample users (`bin/seed-users.sh`) and
+Spexregister with its sample data; see *Sample data* in `fgv-membership-server`'s README for what it creates. The two
+sample bank statements, to upload as the treasurer, are written inside the API's container:
+
+```shell
+docker compose cp membership-api:/tmp/sample-data .
+```
+
 ## Moving registration from Keycloak
 
 Registration used to be Keycloak's, with Turnstile and approval emails from `fgv-keycloak`'s providers. Their keys
@@ -148,7 +161,8 @@ none for `API_HOST`.
 ## Production
 
 Production's reverse proxy routes `WEB_HOST` to `membership-web:3000` and `API_HOST` to `membership-api:8080`, uncached.
-The management port (`9000`, health and metrics) is not published and stays on the shared network. Schedule
+The management port (`9000`, health and metrics) is not published and stays on the shared network. `.env` comes from
+`production.env.example` (`API_IMPORT_SAMPLE_DATA=false`, a real mail relay). Schedule
 `bin/backup-db.sh` in cron and copy `backups/` to off-host storage (see *Data and backups*), and pin `API_IMAGE` and
 `WEB_IMAGE` to release versions.
 
