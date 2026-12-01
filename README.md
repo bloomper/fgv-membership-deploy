@@ -6,21 +6,22 @@ applications on the shared network `fgv-<DEPLOY_ENV>`. The product spec is in
 
 ```
 browsers ──▶ membership-web ──▶ membership-api ──▶ membership-mysql
-other applications ──▶ membership-api (its own hostname, API_HOST)
+other applications, MCP clients ──▶ membership-api (its own hostname, API_HOST)
 membership-api ──▶ keycloak-server, spexregister-api                          (fgv network)
 spexregister-api, revival-api ──▶ membership-api                              (fgv network)
 ```
 
 The web reaches the API over the shared network. The API is also exposed on its own hostname, `API_HOST`, for the
 applications outside FGV's network that call it: ones that take payments (`/api/external/payments` and
-`/api/external/lookup`, see *Other applications that take payments*), and anything else that has a Keycloak token. The API
+`/api/external/lookup`, see *Other applications that take payments*), MCP clients (`/api/mcp`, see *MCP*), and anything
+else that has a Keycloak token. The API
 enforces authentication per endpoint: everything needs a Keycloak token except registration (guarded by Turnstile and rate
 limits) and personal payment links (the token in the link is the key). `API_HOST` never has Cloudflare Access in front of
-it: the applications that call it cannot complete a login.
+it: the applications and MCP clients that call it cannot complete a login.
 
 ## Before you start
 
-- `fgv-infra-deploy` is running with `MEMBERSHIP_WEB_HOST` in its `.env`, and its `bin/init-secrets.sh` and
+- `fgv-infra-deploy` is running with `MEMBERSHIP_WEB_HOST` and `MEMBERSHIP_API_HOST` (this `API_HOST`) in its `.env`, and its `bin/init-secrets.sh` and
   `bin/configure-keycloak.sh` have run: they make the clients `fgv-membership` and `fgv-membership-service` and their
   secrets, and tell Keycloak to link *Register* to `MEMBERSHIP_URL/register`.
 - A Cloudflare Turnstile widget for the web's hostname: its site key goes in `.env`, its secret key in
@@ -36,6 +37,8 @@ nano .env
 bin/init-secrets.sh                # copies the client secrets, generates the rest
 nano secrets/TURNSTILE_SECRET_KEY
 nano secrets/cloudflared.env       # staging only: TUNNEL_TOKEN=<token>
+mkdir -p data/api/log_data data/api/sample_data
+sudo chown -R 1000:1000 data/api
 docker compose up -d
 ```
 
@@ -50,11 +53,7 @@ The mail relay is `SMTP_*` and the sender `MAIL_FROM`; on staging they point at 
 With `API_IMPORT_SAMPLE_DATA=true` (staging's default) the API replaces all data with sample data at every start; it
 is refused when `DEPLOY_ENV=production`. It needs `fgv-infra-deploy`'s sample users (`bin/seed-users.sh`) and
 Spexregister with its sample data; see *Sample data* in `fgv-membership-server`'s README for what it creates. The two
-sample bank statements, to upload as the treasurer, are written inside the API's container:
-
-```shell
-docker compose cp membership-api:/tmp/sample-data .
-```
+sample bank statements, to upload as the treasurer, are written to `data/api/sample_data`.
 
 ## Moving registration from Keycloak
 
@@ -88,7 +87,7 @@ address has an account and a membership. Each such application gets its own Keyc
 `PAYMENT` on `fgv-membership`; the first is `fgv-external-payment-service` (client credentials; its secret is
 `clients/fgv-external-payment-service` in `fgv-infra-deploy`'s secrets). It gets a token from Keycloak and calls the API on
 `API_HOST`. Another such application gets its own client with the role `PAYMENT`, and its client id is added to
-`API_AUTHORIZED_PARTIES` in `.env`:
+`API_SECURITY_AUTHORIZED_PARTIES` in `.env`:
 
 ```
 # Tell that someone paid for a year. paymentReference is the application's own id for the payment (an order or
@@ -129,7 +128,22 @@ about payments and the reminder time are set by an administrator under *Settings
 `SWISH_NUMBER`, `BANK_ACCOUNT` and `REGISTRATION_NOTIFY_RECIPIENTS` are only what is used until they are. The
 maintenance jobs and the audit log are under *Maintenance* and *Audit log*.
 
+## MCP
+
+`https://API_HOST/api/mcp` is an MCP server for AI assistants, with the public Keycloak client `fgv-membership-mcp`
+(PKCE, consent, redirect URIs on `localhost`). It only reads, with the signed-in user's roles: members get their own
+memberships, payment requests, the fees and their own application; the board gets the number of members per year and of
+applications waiting. No tool names other members, changes anything or sends email. Keycloak puts
+`https://MEMBERSHIP_API_HOST/api/mcp` in the client's tokens as audience, and the API accepts only those, so `API_HOST`
+here and `MEMBERSHIP_API_HOST` in `fgv-infra-deploy` must be the same.
+
 ## Data and backups
+
+| Location                  | Contents                     | Backup              |
+|---------------------------|------------------------------|---------------------|
+| volume `mysql_data`       | Application database         | `bin/backup-db.sh`  |
+| `data/api/log_data`       | Application logs             | not needed          |
+| `data/api/sample_data`    | Sample bank statements       | not needed          |
 
 The database (memberships, payments, bank transactions and the audit log, which are FGV's bookkeeping) is in the named
 volume `mysql_data`. Copying the files of a running MySQL server doesn't give a consistent backup, so
@@ -148,8 +162,9 @@ gunzip -c backups/<timestamp>/membership-mysql.sql.gz | docker compose exec -T m
   sh -c 'MYSQL_PWD=$(cat /run/secrets/MYSQL_ROOT_PASSWORD) mysql -uroot "$MYSQL_DATABASE"'
 ```
 
-Every service logs to the console only; read it with `docker compose logs -f <service>`. Each keeps at most 5 × 10 MB
-(`x-logging` in `compose.yaml`), so logs can't fill the disk.
+Apart from the API's own files in `data/api/log_data`, every service logs to the console only; read it with
+`docker compose logs -f <service>`. Each service keeps at most 5 × 10 MB of console output (`x-logging` in
+`compose.yaml`), so logs can't fill the disk.
 
 ## Staging
 

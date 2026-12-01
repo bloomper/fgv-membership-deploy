@@ -48,13 +48,16 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_FGV_TOKEN_URI: http://keycloak-server:8080/auth/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
       # The API refuses to import sample data in the production profile
       SPRING_PROFILES_ACTIVE: ${DEPLOY_ENV}
+      LOGGING_FILE_PATH: /data/log_data
       API_IMPORT_SAMPLE_DATA: ${API_IMPORT_SAMPLE_DATA:-false}
-      # The sample bank statements, to upload as the treasurer; read them with docker compose cp
-      API_SAMPLE_STATEMENT_DIR: /tmp/sample-data
+      # The sample bank statements, to upload as the treasurer
+      API_SAMPLE_STATEMENT_DIR: /data/sample_data
+      # The MCP endpoint's address, the audience its tokens must have
+      API_BASE_URL: https://${API_HOST:?API_HOST must be set in .env}/api
       API_WEB_URL: https://${WEB_HOST}
       # Whose tokens the API accepts: Medlemskap's own web and the applications that call it. Another application that tells
       # about payments is added here, after it has a Keycloak client with the role PAYMENT on fgv-membership
-      API_SECURITY_AUTHORIZED_PARTIES: ${API_AUTHORIZED_PARTIES:-fgv-membership,fgv-spexregister-service,fgv-revival-service,fgv-external-payment-service}
+      API_SECURITY_AUTHORIZED_PARTIES: ${API_SECURITY_AUTHORIZED_PARTIES:-fgv-membership,fgv-spexregister-service,fgv-revival-service,fgv-external-payment-service}
       API_KEYCLOAK_URL: http://keycloak-server:8080/auth
       API_KEYCLOAK_REALM: ${KEYCLOAK_REALM}
       API_KEYCLOAK_SERVICE_CLIENT_ID: fgv-membership-service
@@ -68,13 +71,13 @@ services:
       API_PAYMENT_PAYEE_NAME: ${PAYEE_NAME:-FGV}
       # Told when a new user has verified their address; comma separated
       API_REGISTRATION_NOTIFY_RECIPIENTS: ${REGISTRATION_NOTIFY_RECIPIENTS:?REGISTRATION_NOTIFY_RECIPIENTS must be set in .env}
-      SMTP_HOST: ${SMTP_HOST:?SMTP_HOST must be set in .env}
-      SMTP_PORT: ${SMTP_PORT:-25}
-      API_MAIL_FROM: ${MAIL_FROM:?MAIL_FROM must be set in .env}
-      SMTP_AUTH: ${SMTP_AUTH:-false}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
-      SMTP_SSL: ${SMTP_SSL:-false}
+      SPRING_MAIL_HOST: ${SMTP_HOST}
+      SPRING_MAIL_PORT: ${SMTP_PORT}
+      SPRING_MAIL_USERNAME: ${SMTP_USER:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SMTP_AUTH:-false}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS:-false}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE: ${SMTP_SSL:-false}
+      MAIL_FROM: ${MAIL_FROM}
     restart: unless-stopped
     logging: *logging
     security_opt: *security-opt
@@ -87,6 +90,9 @@ services:
     depends_on:
       membership-mysql:
         condition: service_healthy
+    volumes:
+      - ./data/api/log_data:/data/log_data
+      - ./data/api/sample_data:/data/sample_data
     networks:
       - default
       - fgv
@@ -98,8 +104,7 @@ services:
       # Cloudflare Turnstile's secret key; without it the API refuses every registration
       - source: TURNSTILE_SECRET_KEY
         target: API_TURNSTILE_SECRET_KEY
-      - source: SMTP_PASSWORD
-        target: SMTP_PASSWORD
+      - SMTP_PASSWORD
 
   membership-web:
     image: ${WEB_IMAGE:?WEB_IMAGE must be set in .env}
