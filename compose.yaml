@@ -13,6 +13,13 @@ x-security-opt: &security-opt
 services:
   membership-mysql:
     image: ${MYSQL_IMAGE:-mysql:8.4}
+    # A small footprint: no Performance Schema and no binary log (backups use mysqldump)
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL_SIZE:-128M}
+      - --disable-log-bin
+      - --skip-name-resolve
+      - --max-connections=100
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_ROOT_PASSWORD_FILE: /run/secrets/MYSQL_ROOT_PASSWORD
@@ -48,6 +55,8 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_FGV_TOKEN_URI: http://keycloak-server:8080/auth/realms/${KEYCLOAK_REALM}/protocol/openid-connect/token
       # The API refuses to import sample data in the production profile
       SPRING_PROFILES_ACTIVE: ${DEPLOY_ENV}
+      # The heap is a share of mem_limit; the serial collector suits small heaps and gives memory back
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=50 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
       LOGGING_FILE_PATH: /data/log_data
       API_IMPORT_SAMPLE_DATA: ${API_IMPORT_SAMPLE_DATA:-false}
       # The sample bank statements, to upload as the treasurer
@@ -78,6 +87,7 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS:-false}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE: ${SMTP_SSL:-false}
       MAIL_FROM: ${MAIL_FROM}
+    mem_limit: ${API_MEMORY:-768m}
     restart: unless-stopped
     logging: *logging
     security_opt: *security-opt

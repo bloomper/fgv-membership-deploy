@@ -173,6 +173,19 @@ and `API_HOST` (no path) to `http://membership-api:8080`, uncached. Restrict who
 as `spexregister-deploy`'s README describes: an application for `WEB_HOST` with an *Allow* policy for the testers, and
 none for `API_HOST`.
 
+## Memory
+
+Every application shares the host, so the Java processes have memory limits and MySQL is kept small. The API's Java heap
+is half of its memory limit and uses the serial garbage collector, which suits small heaps and gives memory back. An
+`OutOfMemoryError` ends the process and Docker starts it again, so look for restarts (`docker compose ps`) and raise the
+limit if they happen. MySQL runs without the Performance Schema and the binary log (backups use `mysqldump`), which
+halves its memory.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `API_MEMORY` | `768m` | The API's memory limit |
+| `MYSQL_BUFFER_POOL_SIZE` | `128M` | InnoDB's buffer pool; raise it when the database outgrows it |
+
 ## Production
 
 Production's reverse proxy routes `WEB_HOST` to `membership-web:3000` and `API_HOST` to `membership-api:8080`, uncached.
