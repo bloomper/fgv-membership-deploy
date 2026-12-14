@@ -114,6 +114,8 @@ services:
       # Cloudflare Turnstile's secret key; without it the API refuses every registration
       - source: TURNSTILE_SECRET_KEY
         target: API_TURNSTILE_SECRET_KEY
+      # Shared with the web: the visitor's address it names (X-Client-IP) is trusted only with it
+      - API_CLIENT_IP_SECRET
       - SMTP_PASSWORD
 
   membership-web:
@@ -124,6 +126,7 @@ services:
       - |
         export AUTH_SECRET=$$(cat /run/secrets/WEB_AUTH_SECRET)
         export KEYCLOAK_CLIENT_SECRET=$$(cat /run/secrets/KEYCLOAK_CLIENT_SECRET)
+        export API_CLIENT_IP_SECRET=$$(cat /run/secrets/API_CLIENT_IP_SECRET)
         exec node server.js
     environment:
       HOSTNAME: 0.0.0.0
@@ -167,6 +170,7 @@ services:
     secrets:
       - WEB_AUTH_SECRET
       - KEYCLOAK_CLIENT_SECRET
+      - API_CLIENT_IP_SECRET
 
 volumes:
   mysql_data:
@@ -190,5 +194,7 @@ secrets:
     file: ./secrets/WEB_AUTH_SECRET
   TURNSTILE_SECRET_KEY:
     file: ./secrets/TURNSTILE_SECRET_KEY
+  API_CLIENT_IP_SECRET:
+    file: ./secrets/API_CLIENT_IP_SECRET
   SMTP_PASSWORD:
     file: ./secrets/SMTP_PASSWORD
