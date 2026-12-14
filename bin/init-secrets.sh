@@ -45,6 +45,8 @@ generate MYSQL_USER_PASSWORD "$(random 32)"
 copy_client_secret KEYCLOAK_CLIENT_SECRET fgv-membership
 copy_client_secret KEYCLOAK_SERVICE_CLIENT_SECRET fgv-membership-service
 generate WEB_AUTH_SECRET "$(random 48)"
+# Shared by the web and the API: the API trusts the visitor's address the web names only with it
+generate API_CLIENT_IP_SECRET "$(random 48)"
 # Set these by hand: Cloudflare Turnstile's secret key (the site key is TURNSTILE_SITE_KEY in .env), and the mail
 # relay's password if it has one. Cloudflare's test secret 1x0000000000000000000000000000000AA always passes
 if [[ ! -e secrets/TURNSTILE_SECRET_KEY ]]; then

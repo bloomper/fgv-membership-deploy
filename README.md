@@ -17,7 +17,10 @@ applications outside FGV's network that call it: ones that take payments (`/api/
 else that has a Keycloak token. The API
 enforces authentication per endpoint: everything needs a Keycloak token except registration (guarded by Turnstile and rate
 limits) and personal payment links (the token in the link is the key). `API_HOST` never has Cloudflare Access in front of
-it: the applications and MCP clients that call it cannot complete a login.
+it: the applications and MCP clients that call it cannot complete a login. The rate limits count per visitor: the web
+names the visitor's address to the API in `X-Client-IP`, together with `API_CLIENT_IP_SECRET`, which
+`bin/init-secrets.sh` generates for both; the API ignores an address named without it, so callers of `API_HOST` can't
+pick their own. As Spexgram does.
 
 ## Before you start
 
